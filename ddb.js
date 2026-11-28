@@ -1166,12 +1166,34 @@ class DDB {
                 components.push(code)
             }
             spellEntry._content.push({components: components.join(", ")})
-            if (!spell.duration.durationUnit) {
-                spellEntry._content.push({duration: spell.duration.durationType})
-            } else if (spell.duration.durationType == "Time") {
-                spellEntry._content.push({duration: `${spell.duration.durationInterval} ${spell.duration.durationUnit}${(spell.duration.durationInterval>1)?"s":""}`})
+            if (tdSvc) {
+                switch (spell.duration.durationType) {
+                    case "Concentration":
+                    case "Instantaneous":
+                    case "Special":
+                        spellEntry._content.push({ durationType: spell.duration.durationType.toLowerCase() } );
+                        break;
+                    case "Until Dispelled":
+                        spellEntry._content.push({ durationType: "dispel" } );
+                        break;
+                    case "Until Dispelled or Triggered":
+                        spellEntry._content.push({ durationType: "dispelOrTrigger" } );
+                        break;
+                    default:
+                        //
+                }
+                if (spell.duration.durationInterval > 0) {
+                    spellEntry._content.push({ duration: spell.duration.durationInterval } );
+                    spellEntry._content.push({ durationUnit: spell.duration.durationUnit.toLowerCase() } );
+                }
             } else {
-                spellEntry._content.push({duration: `${spell.duration.durationType}, ${spell.duration.durationInterval} ${spell.duration.durationUnit}${(spell.duration.durationInterval>1)?"s":""}`})
+                if (!spell.duration.durationUnit) {
+                    spellEntry._content.push({duration: spell.duration.durationType})
+                } else if (spell.duration.durationType == "Time") {
+                    spellEntry._content.push({duration: `${spell.duration.durationInterval} ${spell.duration.durationUnit}${(spell.duration.durationInterval>1)?"s":""}`})
+                } else {
+                    spellEntry._content.push({duration: `${spell.duration.durationType}, ${spell.duration.durationInterval} ${spell.duration.durationUnit}${(spell.duration.durationInterval>1)?"s":""}`})
+                }
             }
             if (!tdSvc) {
                 let range
