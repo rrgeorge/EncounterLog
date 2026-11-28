@@ -19,7 +19,7 @@ const qs = require('querystring')
 const { slugify, camelCase } = require('./ddbutils');
 const turndown = require('turndown');
 const turndownGfm = require('@rrgeorge/turndown-plugin-gfm');
-const { v4: uuid } = require('uuid')
+const { v4: uuid, v5: uuid5 } = require('uuid')
 
 const conditionIcons = {
     blinded:		"gi-blindfold",
@@ -1425,9 +1425,9 @@ async function connectGameLog(gameId,userId,campaignName) {
                             if (character?.entityId) {
                                 getEChar(character.entityId).then(c=>{
                                     const model = {
-                                        name: "updateEntity",
+                                        name: "updateCombatant",
                                         data: {
-                                            id: c.id,
+                                            id: c.combatant.id,
                                             data: {
                                                 hp: {
                                                     current: f.hitPointInfo.current,
@@ -1461,7 +1461,7 @@ async function connectGameLog(gameId,userId,campaignName) {
                                         if (effects.find(e=>e.name==`${condition.name} (${condition.level})`)) continue
                                         let conditionIcon = conditionIcons[slugify(condition.name)]
                                         if (preferences.value("main.conditionsiconset") == "ddb") {
-                                            conditionIcon = `condition-${slugify(condition.name)}.png`
+                                            conditionIcon = `/modules/${uuid5(`EncounterLog.play5e.online`,uuid5.DNS)}/rules/icons/condition-${slugify(condition.name)}.png`
                                         }
                                         let ddbCondition = ddb.ruledata.conditions.find(ddbc=>ddbc.definition.name==condition.name)?.definition
                                         if (ddbCondition) {
@@ -2013,14 +2013,47 @@ function getEAPI () {
 function getEChar(characterId) {
     return new Promise((resolve,reject)=>{
         const request = net.request({url: (new URL(`api/characters/${characterId}`,encounterhost)).href,method: "GET"})
+        request.setHeader("Authorization",`Bearer ${encounterapi}`)
         request.on('error',e=>console.log(e))
         request.on('response',r=>{
             if (r.statusCode == 200) {
                 let body = ''
                 r.on('end',()=>{
                     try {
-                        const character = JSON.parse(body)
-                        return resolve(character)
+                        let character = JSON.parse(body)
+                        return getECharCombat(characterId).then(c=>{
+                            character.combatant = c
+                            resolve(character)
+                        }).catch(e=>resolve(character))
+                        //return resolve(character)
+                    } catch (e) {
+                        console.log(`API Error: ${e}`)
+                        console.log(body)
+                        return reject(e)
+                    }
+                })
+                r.on('data',c=>body+=c.toString())
+            } else {
+                console.log(`API Error: ${r.statusMessage}`)
+                return reject(r.statusMessage)
+            }
+        })
+        request.end()
+    })
+}
+function getECharCombat(characterId) {
+    return new Promise((resolve,reject)=>{
+        const request = net.request({url: (new URL(`api/game`,encounterhost)).href,method: "GET"})
+        request.setHeader("Authorization",`Bearer ${encounterapi}`)
+        request.on('error',e=>console.log(e))
+        request.on('response',r=>{
+            if (r.statusCode == 200) {
+                let body = ''
+                r.on('end',()=>{
+                    try {
+                        const game = JSON.parse(body)
+                        const combatant = game.combatants.find(c=>c.entityId==characterId&&c.entityType=="Character")
+                        return resolve(combatant)
                     } catch (e) {
                         console.log(`API Error: ${e}`)
                         console.log(body)
