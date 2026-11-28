@@ -712,7 +712,7 @@ function updateManifest() {
                 const mstat = fs.statSync(path.join(app.getPath("userData"),"manifest.zip"))
                 if (mstat.mtime > stat.mtime) 
                     manifest.extractEntryTo("skeleton.db3",app.getPath("userData"),false,true)
-                    manifest.extractEntryTo("manifest.json",app.getPath("userData"),false,true)
+                    //manifest.extractEntryTo("manifest.json",app.getPath("userData"),false,true)
             }
         }
         ddb.checkManifestVersion(manifestVersion).then(res=>{
@@ -728,7 +728,7 @@ function updateManifest() {
                     onCompleted: () => {
                         let manifest = new AdmZip(path.join(app.getPath("userData"),"manifest.zip"))
                         manifest.extractEntryTo("skeleton.db3",app.getPath("userData"),false,true)
-                        manifest.extractEntryTo("manifest.json",app.getPath("userData"),false,true)
+                        //manifest.extractEntryTo("manifest.json",app.getPath("userData"),false,true)
                         populateCompendiumMenu(true)
                         resolve("Updated")
                     }

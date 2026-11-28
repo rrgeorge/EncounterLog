@@ -331,6 +331,16 @@ class DDB {
         const sess = await this.searchCookies().catch(e => console.log(`Error searching cookies ${e}`))
         this.cobaltsession = sess
     }
+    async getLibrarySources() {
+        await this.setCobaltSession()
+        await this.getCobaltAuth()
+        const url = "https://api.dndbeyond.com/library/sources"
+        const res = await this.getRequest(url,true).catch(e=>{
+            console.log(`Could not retrieve sources: ${e}`)
+            throw(e)
+        })
+        return res
+    }
     async getUserData() {
         await this.setCobaltSession()
         if (!this.cobaltsession) throw("Not logged in")
@@ -3137,43 +3147,57 @@ ${background.flaws.map(r=>`| ${r.diceRoll} | ${r.description} |`).join('\n')}
             })
             prog.detail = `Exporting sources`
             let manifestZip = new AdmZip(path.join(app.getPath("userData"),"manifest.zip"))
-            if (!fs.existsSync(path.join(app.getPath("userData"),"manifest.json"))) {
-                manifestZip.extractEntryTo("manifest.json",app.getPath("userData"))
-            }
-            const manifest = JSON.parse(fs.readFileSync(path.join(app.getPath("userData"),"manifest.json")))
-            const files  = JSON.parse(manifestZip.readAsText("files.txt"))?.files
-            for (const file of files) {
-                for (const local of file.LocalUrl) {
-                    if (local.match(/^\/images\/book-covers/)) {
-                        let filename = path.basename(local)
-                        if (!fs.existsSync(path.join(app.getPath("userData"),"book-covers"))) {
-                            fs.mkdirSync(path.join(app.getPath("userData"),"book-covers"))
-                        }
-                        if (fs.existsSync(path.join(app.getPath("userData"),"book-covers",filename))) {
-                            continue
-                        } else {
-                            let image = await this.getImage(file.RemoteUrl).catch(e=>`Couldn't download cover for ${local}: ${e}`)
-                            fs.writeFileSync(path.join(app.getPath("userData"),"book-covers",filename),image)
-                        }
-                    }
+            console.log("Retrieving sources via api")
+            const apiSources = await this.getLibrarySources()
+
+            let sources = await new Promise((resolve,reject)=>{
+                if (!fs.existsSync(path.join(app.getPath("userData"),"skeleton.db3"))) {
+                    let manifest = new AdmZip(path.join(app.getPath("userData"),"manifest.zip"))
+                    manifest.extractEntryTo("skeleton.db3",app.getPath("userData"))
                 }
-            }
-            const sources = manifest.map(s=>{
-                zip.addLocalFile(path.join(app.getPath("userData"),"book-covers",s.ImageUrl),"rules",`source-${s.ImageUrl}`)
-                return {
-                    id: uuid5(`https://www.dndbeyond.com/sources/dnd/${s.DirectoryName}`,uuid5.URL),
-                    name: s.Title,
-                    slug: s.DirectoryName,
+                const db = new sqlite3(path.join(app.getPath("userData"),"skeleton.db3"))
+                const sources = db.prepare(`SELECT * FROM RPGSource;`).all().map(s=>({
+                    id: uuid5(`https://www.dndbeyond.com/sources/dnd/${slugify(s.Name).toLowerCase()}`,uuid5.URL),
+                    name: s.Description,
+                    slug: slugify(`${s.Name}`),
                     type: "source",
-                    tags: [ "Source", s.Type ],
-                    descr: tdSvc.turndown(s.ProductBlurb),
-                    image: `source-${s.ImageUrl}`
-                }
+                    tags: [
+                        "Source",
+                        s.Type
+                    ],
+                })
+                )
+                resolve(sources)
             })
+            for (const aSrc of apiSources) {
+                const avatarUrl = aSrc.avatarUrl
+                const ext = path.extname(avatarUrl)
+                let image = await this.getImage(avatarUrl).catch(e=>`Couldn't download cover for ${aSrc.name}: ${e}`)
+                let src = sources.find(s=>s.slug==slugify(aSrc.name))
+                if (!src) {
+                    sources.push({
+                        id: uuid5(`https://www.dndbeyond.com/sources/dnd/${slugify(aSrc.name).toLowerCase()}`,uuid5.URL),
+                        name: aSrc.title,
+                        slug: slugify(aSrc.name).toLowerCase(),
+                        image: `source-${slugify(aSrc.name)}${ext}`,
+                        descr: tdSvc.turndown(aSrc.description),
+                        type: "source",
+                        tags: [
+                            "Source",
+                            aSrc.type
+                        ]
+                    })
+                } else {
+                    src.image = `source-${slugify(aSrc.name)}${ext}`
+                    src.descr = tdSvc.turndown(aSrc.description)
+                }
+                fs.writeFileSync(path.join(app.getPath("userData"),"book-covers",`${slugify(aSrc.name)}${ext}`),image)
+                zip.addLocalFile(path.join(app.getPath("userData"),"book-covers",`${slugify(aSrc.name)}${ext}`),"rules",`source-${slugify(aSrc.name)}${ext}`)
+            }
             let missingSrcs = []
             const findMissingSrc = e=>{
                 e.sources?.forEach(a=>{
-                    if (sources.find(s=>s.slug==a.name)) return
+                    if (sources.find(s=>s.slug==slugify(a.name))) return
                     if (!missingSrcs.includes(a.name)) missingSrcs.push(a.name)
                 })
             }
@@ -3193,7 +3217,7 @@ ${background.flaws.map(r=>`| ${r.diceRoll} | ${r.description} |`).join('\n')}
             const xtraSrc = await Promise.all(this.ruledata.sources.filter(s=>missingSrcs.find(sr=>sr==s.name.toLowerCase())).map(async s=>{
                 let obj = {
                     id: uuid5(`https://www.dndbeyond.com/sources/dnd/${s.name.toLowerCase()}`,uuid5.URL),
-                    name: s.description,
+                    name: sanitize(s.description),
                     slug: s.name.toLowerCase(),
                     type: "source",
                     tags: [ "Source" ]
@@ -3201,6 +3225,9 @@ ${background.flaws.map(r=>`| ${r.diceRoll} | ${r.description} |`).join('\n')}
                 if (s.avatarURL) {
                     // Fix CR source image
                     if (s.name == "CR") s.avatarURL = "https://www.dndbeyond.com/avatars/105/174/636512853628516966.png"
+                    if (s.name.startsWith("DDBD") && s.avatarURL.endsWith("/avatars/")) {
+                        obj.image = sources.find(s=>s.slug=='ddbd')?.image
+                    }
                     const ext = path.extname(s.avatarURL)
                     if (ext) {
                         const image = await this.getImage(s.avatarURL).catch(e=>`Couldn't download cover for ${s.name}: ${e}`)
@@ -3227,40 +3254,43 @@ ${background.flaws.map(r=>`| ${r.diceRoll} | ${r.description} |`).join('\n')}
             ]),'utf8'),null)
         } else {
             prog.detail = `Exporting sources`
-            let manifestZip = new AdmZip(path.join(app.getPath("userData"),"manifest.zip"))
-            if (!fs.existsSync(path.join(app.getPath("userData"),"manifest.json"))) {
-                manifestZip.extractEntryTo("manifest.json",app.getPath("userData"))
-            }
-            const manifest = JSON.parse(fs.readFileSync(path.join(app.getPath("userData"),"manifest.json")))
-            const files  = JSON.parse(manifestZip.readAsText("files.txt"))?.files
-            for (const file of files) {
-                for (const local of file.LocalUrl) {
-                    if (local.match(/^\/images\/book-covers/)) {
-                        let filename = path.basename(local)
-                        if (!fs.existsSync(path.join(app.getPath("userData"),"book-covers"))) {
-                            fs.mkdirSync(path.join(app.getPath("userData"),"book-covers"))
-                        }
-                        if (fs.existsSync(path.join(app.getPath("userData"),"book-covers",filename))) {
-                            continue
-                        } else {
-                            let image = await this.getImage(file.RemoteUrl).catch(e=>`Couldn't download cover for ${local}: ${e}`)
-                            fs.writeFileSync(path.join(app.getPath("userData"),"book-covers",filename),image)
-                        }
-                    }
+            console.log("Book covers")
+            console.log("Retrieving sources via api")
+            const apiSources = await this.getLibrarySources()
+            let sources = await new Promise((resolve,reject)=>{
+                if (!fs.existsSync(path.join(app.getPath("userData"),"skeleton.db3"))) {
+                    let manifest = new AdmZip(path.join(app.getPath("userData"),"manifest.zip"))
+                    manifest.extractEntryTo("skeleton.db3",app.getPath("userData"))
                 }
-            }
-            const sources = manifest.filter(f=>f.Id==source).map(s=>{
-                zip.addLocalFile(path.join(app.getPath("userData"),"book-covers",s.ImageUrl),"rules",`source-${s.ImageUrl}`)
-                return {
-                    id: uuid5(`https://www.dndbeyond.com/sources/dnd/${s.DirectoryName}`,uuid5.URL),
-                    name: s.Title,
-                    slug: s.DirectoryName,
+                const db = new sqlite3(path.join(app.getPath("userData"),"skeleton.db3"))
+                const sources = db.prepare(`SELECT * FROM RPGSource;`).all().filter(f=>f.ID==source).map(s=>({
+                    id: uuid5(`https://www.dndbeyond.com/sources/dnd/${slugify(s.Name).toLowerCase()}`,uuid5.URL),
+                    name: s.Description,
+                    slug: slugify(`${s.Name}`),
                     type: "source",
-                    tags: [ "Source", s.Type ],
-                    descr: tdSvc.turndown(s.ProductBlurb),
-                    image: `source-${s.ImageUrl}`
-                }
+                    tags: [
+                        "Source",
+                        s.Type
+                    ],
+                })
+                )
+                resolve(sources)
             })
+            for (const aSrc of apiSources) {
+                const avatarUrl = aSrc.avatarUrl
+                const ext = path.extname(avatarUrl)
+                let image = await this.getImage(avatarUrl).catch(e=>`Couldn't download cover for ${aSrc.name}: ${e}`)
+                let src = sources.find(s=>s.slug==slugify(aSrc.name))
+                if (!src) {
+                    continue
+                } else {
+                    src.image = `source-${slugify(aSrc.name)}${ext}`
+                    src.descr = tdSvc.turndown(aSrc.description)
+                }
+                fs.writeFileSync(path.join(app.getPath("userData"),"book-covers",`${slugify(aSrc.name)}${ext}`),image)
+                zip.addLocalFile(path.join(app.getPath("userData"),"book-covers",`${slugify(aSrc.name)}${ext}`),"rules",`source-${slugify(aSrc.name)}${ext}`)
+            }
+
             await zip.addFile("rules.json",Buffer.from(JSON.stringify([
                 ...sources
             ]),'utf8'),null)
@@ -4113,11 +4143,12 @@ ${background.flaws.map(r=>`| ${r.diceRoll} | ${r.description} |`).join('\n')}
             ]
         }
         if (fs.existsSync(path.join(app.getPath("userData"),"manifest.zip"))) {
-            let manifest = new AdmZip(path.join(app.getPath("userData"),"manifest.zip"))
-            manifest = JSON.parse(manifest.readAsText("manifest.json"))
-            let bookinfo = manifest.find(s=>s.Id===moduleId)
-            mod._content.push({category: bookinfo?.Type?.toLowerCase()||''})
-            mod._content.push({description: bookinfo?.ShortDescription||''})         
+            //let manifest = new AdmZip(path.join(app.getPath("userData"),"manifest.zip"))
+            //manifest = JSON.parse(manifest.readAsText("manifest.json"))
+            const apiSources = await this.getLibrarySources()
+            let bookinfo = apiSources.find(s=>s.id===moduleId)
+            mod._content.push({category: bookinfo?.type?.toLowerCase()||''})
+            mod._content.push({description: bookinfo?.description||''})         
         }
         var zip = AdmZip(filename)
         let ddbVer = zip.readAsText("version.txt").trim()
@@ -6039,7 +6070,7 @@ function doSearch(el,resId) {
                 if (mstat.mtime.getTime() > stat.mtime.getTime()) {
                     let manifest = new AdmZip(path.join(app.getPath("userData"),"manifest.zip"))
                     manifest.extractEntryTo("skeleton.db3",app.getPath("userData"),false,true)
-                    manifest.extractEntryTo("manifest.json",app.getPath("userData"))
+                    //manifest.extractEntryTo("manifest.json",app.getPath("userData"))
                 }
                 this.manifestTimestamp = mstat.mtimeMs
             }
