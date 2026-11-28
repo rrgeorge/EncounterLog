@@ -57,6 +57,7 @@ app.userAgentFallback = chrome
 var ignored = []
 var campaignChars = []
 var encounterhost = "http://localhost:8080"
+var encounterapi = null
 const gotTheLock = app.requestSingleInstanceLock()
 if (!gotTheLock) {
     app.quit()
@@ -89,6 +90,7 @@ const preferences = new ElectronPreferences({
         'defaults': {
             'main': {
                 'encounterhost': 'http://localhost:8080',
+                'encounterapi': '',
                 'conditionsiconset': 'gameicons',
                 'sendrolls': []
             },
@@ -118,6 +120,12 @@ const preferences = new ElectronPreferences({
 					'key': 'encounterhost',
 					'type': 'text',
 					'help': "Example: http://192.168.1.10:8080"
+				    },
+                                    {
+					'label': "EncounterPlus API Key",
+					'key': 'encounterapi',
+					'type': 'text',
+					'help': "EncounterLog needs an API key with Read &amp; Write access. See: https://docs.encounter.plus/guides/remote-play/#api-keys"
 				    },
                                     {
 					'label': "During combat, you can have characters announce any current conditions set in D&D Beyond over chat. You can optionally have any condition changes announce as they happen.",
@@ -261,6 +269,7 @@ function openURL(u) {
     }
 }
 encounterhost = preferences.value('main.encounterhost');
+encounterapi = preferences.value('main.encounterapi');
 app.on('ready', () => {
         if (!fs.existsSync(path.join(app.getPath("cache"),app.getName(),"imagecache"))) {
             fs.mkdir(path.join(app.getPath("cache"),app.getName(),"imagecache"),{recursive:true},()=>{})
@@ -369,6 +378,7 @@ app.on('ready', () => {
                 if (encounterhost != preferences.main.encounterhost && _eWs?.readyState === WebSocket.OPEN)
                     _eWs.close(1001,"Going away")
                 encounterhost = preferences.main.encounterhost
+                encounterapi = preferences.main.encounterapi
                 ddb.art = preferences.export.art
                 ddb.maps = preferences.export.maps
                 ddb.mapsloc = preferences.export.mapsloc
@@ -857,6 +867,11 @@ function populateCompendiumMenu(force=false) {
                                             if (preferences.value('export.launchserver')?.includes(true)) {
                                                 let httpServer = new http(save.filePath,book.bookCode.toLowerCase(),book.book)
                                                 httpServer.server.then((s)=>{
+                                                    const req = net.request({url:(new URL("api/import",encounterhost)).href,method: "POST"})
+                                                    req.setHeader("Content-Type","application/json")
+                                                    req.setHeader("Authorization",`Bearer ${encounterapi}`)
+                                                    req.write(JSON.stringify({manifest: `http://${httpServer.ipaddr}:${httpServer.port}`}))
+                                                    req.end()
                                                     dialog.showMessageBox(_win,{
                                                         title: 'Server Running',
                                                         message: `The web server is running. Set the manifest to:\nhttp://${httpServer.hostname||httpServer.ipaddr}:${httpServer.port}\nIt will shutdown after you close this dialog.`,
@@ -927,6 +942,11 @@ function populateCompendiumMenu(force=false) {
                                         if (preferences.value('export.launchserver')?.includes(true)) {
                                             let httpServer = new http(save.filePath,'all',`${he.decode(book.book)} Compendium`)
                                             httpServer.server.then((s)=>{
+                                                const req = net.request({url:(new URL("api/import",encounterhost)).href,method: "POST"})
+                                                req.setHeader("Content-Type","application/json")
+                                                req.setHeader("Authorization",`Bearer ${encounterapi}`)
+                                                req.write(JSON.stringify({manifest: `http://${httpServer.ipaddr}:${httpServer.port}`}))
+                                                req.end()
                                                 dialog.showMessageBox(_win,{
                                                     title: 'Server Running',
                                                     message: `The web server is running. Set the manifest to:\nhttp://${httpServer.hostname||httpServer.ipaddr}:${httpServer.port}\nIt will shutdown after you close this dialog.`,
@@ -1006,6 +1026,11 @@ function populateCompendiumMenu(force=false) {
                                             if (preferences.value('export.launchserver')?.includes(true)) {
                                                 let httpServer = new http(save.filePath,book.bookCode.toLowerCase(),book.book)
                                                 httpServer.server.then((s)=>{
+                                                    const req = net.request({url:(new URL("api/import",encounterhost)).href,method: "POST"})
+                                                    req.setHeader("Content-Type","application/json")
+                                                    req.setHeader("Authorization",`Bearer ${encounterapi}`)
+                                                    req.write(JSON.stringify({manifest: `http://${httpServer.ipaddr}:${httpServer.port}`}))
+                                                    req.end()
                                                     dialog.showMessageBox(_win,{
                                                         title: 'Server Running',
                                                         message: `The web server is running. Set the manifest to:\nhttp://${httpServer.hostname||httpServer.ipaddr}:${httpServer.port}\nIt will shutdown after you close this dialog.`,
@@ -1081,6 +1106,11 @@ function populateCompendiumMenu(force=false) {
                                 if (preferences.value('export.launchserver')?.includes(true)) {
                                     let httpServer = new http(save.filePath,'all','Homebrew Compendium')
                                     httpServer.server.then((s)=>{
+                                        const req = net.request({url:(new URL("api/import",encounterhost)).href,method: "POST"})
+                                        req.setHeader("Content-Type","application/json")
+                                        req.setHeader("Authorization",`Bearer ${encounterapi}`)
+                                        req.write(JSON.stringify({manifest: `http://${httpServer.ipaddr}:${httpServer.port}`}))
+                                        req.end()
                                         dialog.showMessageBox(_win,{
                                             title: 'Server Running',
                                             message: `The web server is running. Set the manifest to:\nhttp://${httpServer.hostname||httpServer.ipaddr}:${httpServer.port}\nIt will shutdown after you close this dialog.`,
@@ -1154,6 +1184,12 @@ function populateCompendiumMenu(force=false) {
                                 if (preferences.value('export.launchserver')?.includes(true)) {
                                     let httpServer = new http(save.filePath,'all','EncounterLog Compendium')
                                     httpServer.server.then((s)=>{
+                                        const req = net.request({url:(new URL("api/import",encounterhost)).href,method: "POST"})
+                                        req.setHeader("Content-Type","application/json")
+                                        req.setHeader("Authorization",`Bearer ${encounterapi}`)
+                                        req.write(JSON.stringify({manifest: `http://${httpServer.ipaddr}:${httpServer.port}`}))
+                                        req.end()
+
                                         dialog.showMessageBox(_win,{
                                             title: 'Server Running',
                                             message: `The web server is running. Set the manifest to:\nhttp://${httpServer.hostname||httpServer.ipaddr}:${httpServer.port}\nIt will shutdown after you close this dialog.`,
@@ -1321,6 +1357,11 @@ function convertCharactersV5(campaignId) {
             if (preferences.value('export.launchserver')?.includes(true)) {
                 let httpServer = new http(save.filePath,`characters.${campaign.id}`,`${campaign.name.replaceAll("&&","&")} characters`)
                 httpServer.server.then((s)=>{
+                    const req = net.request({url:(new URL("api/import",encounterhost)).href,method: "POST"})
+                    req.setHeader("Content-Type","application/json")
+                    req.setHeader("Authorization",`Bearer ${encounterapi}`)
+                    req.write(JSON.stringify({manifest: `http://${httpServer.ipaddr}:${httpServer.port}`}))
+                    req.end()
                     dialog.showMessageBox(_win,{
                         title: 'Server Running',
                         message: `The web server is running. Set the manifest to:\nhttp://${httpServer.hostname||httpServer.ipaddr}:${httpServer.port}\nIt will shutdown after you close this dialog.`,
@@ -1939,6 +1980,7 @@ async function connectGameLog(gameId,userId,campaignName) {
 function getEAPI () {
     if (!encounterhost) return
     const request = net.request({url: (new URL("api",encounterhost)).href,method: "GET"})
+    request.setHeader("Authorization",`Bearer ${encounterapi}`)
     request.on('error',e=>console.log(e))
     request.on('response',r=>{
         if (r.statusCode == 200) {
@@ -1996,6 +2038,7 @@ function getEChar(characterId) {
 }
 function connectEWS(msg=null,initial=false) {
     console.log(new Date())
+    let authenticated = false
     if (!encounterhost) {
         if (initial) {
             dialog.showMessageBox(_win,{
@@ -2024,6 +2067,13 @@ function connectEWS(msg=null,initial=false) {
         })
         _eWs.on('open',() => {
             console.log("Connected to E+")
+            if (!authenticated) {
+                _eWs.send(JSON.stringify({
+                    name: "authenticate",
+                    requestId: "auth",
+                    data: { accessToken: encounterapi }
+                }))
+            }
             _eWsDelay = 1000;
             _win.webContents.executeJavaScript(`{
                 let eplusws = document.getElementById('eWsStatus')
