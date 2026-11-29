@@ -1427,7 +1427,7 @@ async function connectGameLog(gameId,userId,campaignName) {
                                     const model = {
                                         name: "updateCombatant",
                                         data: {
-                                            id: c.combatant.id,
+                                            id: c.combatantId,
                                             data: {
                                                 hp: {
                                                     current: f.hitPointInfo.current,
@@ -1485,7 +1485,7 @@ async function connectGameLog(gameId,userId,campaignName) {
                                         const model = {
                                             name: "updateCombatant",
                                             data: {
-                                                id: c.combatant.id,
+                                                id: c.combatantId,
                                                 effects: effects,
                                                 hidden: hidden
                                             }
@@ -2021,11 +2021,15 @@ function getEChar(characterId) {
                 r.on('end',()=>{
                     try {
                         let character = JSON.parse(body)
-                        return getECharCombat(characterId).then(c=>{
-                            character.combatant = c
-                            resolve(character)
-                        }).catch(e=>resolve(character))
-                        //return resolve(character)
+                        if (!character.combatantId) {
+                            return getECharCombat(characterId).then(c=>{
+                                character.combatant = c
+                                character.combatantId = c.id
+                                resolve(character)
+                            }).catch(e=>resolve(character))
+                        } else {
+                            return resolve(character)
+                        }
                     } catch (e) {
                         console.log(`API Error: ${e}`)
                         console.log(body)
