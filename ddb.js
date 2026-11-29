@@ -529,6 +529,52 @@ class DDB {
             })
     }
 
+    putRequest(url,putbody='',auth=false) {
+        this.verbose && console.log("PUT request",url)
+            return new Promise((resolve,reject) => {
+                    const request = net.request({url: url,useSessionCookies: true,method: "PUT"})
+                    request.setHeader('Content-Type', "application/json")
+                    if (auth) {
+		        request.setHeader('Authorization',`Bearer ${this.cobaltauth}`)
+                    }
+                    if (url.match(/^https:\/\/[^\/]*.dndbeyond.com/i)) {
+                        //console.log(`CobaltSession=${this.cobaltsession}`)
+                        request.setHeader('Cookie',`CobaltSession=${this.cobaltsession}`)
+                    }
+                    request.on('response', (response) => {
+                      let body = ''
+                      if (response.statusCode != 200) {
+                          console.log(response)
+                          if (response.statusCode > 299)
+                              reject(response.statusCode)
+                      }
+                      response.on('data', (chunk) => {
+                        body += chunk.toString()
+                      })
+                      response.on('end', () => {
+                        try{
+                            resolve(JSON.parse(body))
+                        } catch(e) {
+                            reject(e)
+                        }
+                      })
+                    })
+                    const ratelimit = ()=>{
+                        if (this.ratelimit < RATE) {
+                            if (url.startsWith("https://www.dndbeyond.com/"))
+                                this.ratelimit += 1
+                            request.write(putbody)
+                            request.end()
+                        } else {
+                            setTimeout(ratelimit,Math.floor(Math.random()*1000)+1000)
+                        }
+                    }
+                    ratelimit()
+            })
+    }
+
+
+
     getRequest(url,auth=false) {
         this.verbose && console.log("GET request",url)
             return new Promise((resolve,reject) => {

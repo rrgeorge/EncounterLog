@@ -147,7 +147,7 @@ const preferences = new ElectronPreferences({
 
                                     },
                                     {
-					'label': "We can send dice rolls made in Encounter Plus to the D&D Beyond Game Log. Rolls made on character sheets or monster stat blocks that can be matched to a character or monster from D&D Beyond will show in the Game Log as from that character/monster. Other rolls will come from Dungeon Master if you're the owner of the campaign, otherwise it will be your D&D Beyond username.",
+					'label': "We can send dice rolls and HP updates made in Encounter Plus to the D&D Beyond Game Log. Rolls made on character sheets or monster stat blocks that can be matched to a character or monster from D&D Beyond will show in the Game Log as from that character/monster. Other rolls will come from Dungeon Master if you're the owner of the campaign, otherwise it will be your D&D Beyond username. HP Updates will only be made to characters in the active campaign. (Experimental)",
 					'key': 'sendrolls',
 					'type': 'checkbox',
                                         'options': [
@@ -1420,6 +1420,8 @@ async function connectGameLog(gameId,userId,campaignName) {
                         let conditions = f.conditions.map(c=>`i-condition-white-${c.name.toLowerCase()}`)
                         let senses = f.senses.map(s=>`${s.name} ${s.distance}`)
                         let exhaustion = f.conditions.find(c=>c.name.toLowerCase()=="exhaustion")?.level||0
+                        const ddbChar = ddb.campaignCharacters?.find(c=>c.id==f.characterId)
+                        if (ddbChar) ddbChar.status = f
                         if ( _eV5 ) {
                             const character = _eCreatures.find(c=>c.entityType == "Character" && c.name?.trim()==f.name.trim())
                             if (character?.entityId) {
@@ -2132,6 +2134,28 @@ function connectEWS(msg=null,initial=false) {
                     _eTokens = msg.data
                 } else if (msg?.name == 'tokenUpdated') {
                     let token = _eTokens.findIndex(t=>t.id==msg.data.id)
+                    if (_eV5 && msg.data.combatant?.entityType == "Character" &&
+                        preferences.value("main.sendrolls")?.includes("sendrolls")) {
+                        const ddbChar = ddb.campaignCharacters.find(c=>c.id.toString()==msg.data.combatant.entityId)
+                        if (ddbChar?.status) {
+                            console.log(ddbChar.status.hitPointInfo)
+                            console.log(msg.data.combatant?.data.hp)
+                            if (ddbChar.status.hitPointInfo.current != msg.data.combatant.data.hp.current
+                                || ddbChar.status.hitPointInfo.temp != (msg.data.combatant.data.hp.temporary||0)) {
+                                const removedHp = msg.data.combatant.data.hp.maximum - msg.data.combatant.data.hp.current
+                                const temporary = msg.data.combatant.data.hp.temporary||0
+                                console.log("Should update HP",)
+                                ddb.putRequest("https://character-service.dndbeyond.com/character/v5/life/hp/damage-taken",
+                                    JSON.stringify({
+                                        characterId: ddbChar.id,
+                                        removedHitPoints: removedHp,
+                                        temporaryHitPoints: temporary
+                                    }),
+                                    true)
+                                    .then(r=>console.log(r)).catch(e=>console.log(`Err: ${e}`))
+                            }   
+                        }
+                    }
                     if (token>=0)
                         _eTokens[token] = msg.data
                 } else if (msg?.name == 'creatureUpdated') {
