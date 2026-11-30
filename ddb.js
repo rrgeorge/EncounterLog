@@ -637,7 +637,13 @@ class DDB {
                             console.log(`${url} is ALSO cached at ${uuid5(alt.toString(),uuid5.URL)} without QS`)
                         }
                     }
-                    const metaData = (fs.existsSync(path.join(app.getPath("cache"),app.getName(),"imagecache",`${uuid5(url,uuid5.URL)}.cache`)))? JSON.parse(fs.readFileSync(path.join(app.getPath("cache"),app.getName(),"imagecache",`${uuid5(url,uuid5.URL)}.cache`))) : undefined
+                    let metaData
+                    try {
+                        metaData = (fs.existsSync(path.join(app.getPath("cache"),app.getName(),"imagecache",`${uuid5(url,uuid5.URL)}.cache`)))? JSON.parse(fs.readFileSync(path.join(app.getPath("cache"),app.getName(),"imagecache",`${uuid5(url,uuid5.URL)}.cache`))) : undefined
+                    } catch (e) {
+                        metaData = undefined
+                        console.error(`Error reading metadata (${uuid5(url,uuid5.URL)}.cache): ${e}`)
+                    }
                     const cacheExists = fs.existsSync(path.join(app.getPath("cache"),app.getName(),"imagecache",uuid5(url,uuid5.URL)))
                     const today = new Date()
                     const yesterday = new Date(new Date().setHours(today.getHours() - 24))
@@ -706,7 +712,7 @@ class DDB {
                                                 console.log(e)
                                             }
                                         } else {
-                                            console.log(response.statusCodem,response.rawHeaders)
+                                            console.log(response.statusCode,response.rawHeaders)
                                         }
                                         resolve(f)
                                     }
@@ -4820,8 +4826,9 @@ font-weight: bold;
                 //this.css.push("https://media.dndbeyond.com/ddb-compendium-client/compendium.056aa5f3a706765c00bf.css")
                 let cssRes = []
                 this.css = [...new Set(this.css)]
-                for (let css of this.css) {
-                    cssRes.push((async ()=>{
+                //for (let css of this.css) {
+                    //cssRes.push(
+                    const processCSS = async (css)=>{
                         try {
                             console.log(`Retrieving ${css}`)
                             prog.detail = "Retrieving stylesheet resources"
@@ -4861,9 +4868,11 @@ font-weight: bold;
                             console.log(`Error loading css: ${e}`)
                         }
                         prog.value += ((1/this.css.length)*2)
-                    })())
-                }
-                await Promise.all(cssRes)
+                    }
+                    //})())
+                //}
+                for await (const _ of asyncPool(3,this.css,processCSS)) {}
+                //await Promise.all(cssRes)
                 console.log("Adding fixing css line endings")
                 customcss = customcss.replaceAll(/\r\n/g,"\n")
                 console.log("Adding global.css to zip")
@@ -4881,7 +4890,7 @@ font-weight: bold;
                 }
 
                 const customjs = `
-${(await this.getImage("https://cdnjs.cloudflare.com/ajax/libs/uuid/8.1.0/uuidv5.min.js").catch(e=>console.log(`Error retrieving uuid5: ${e}`))).toString('utf8')}
+${(await this.getImage("https://cdnjs.cloudflare.com/ajax/libs/uuid/8.1.0/uuidv5.min.js").catch(e=>console.log(`Error retrieving uuid5: ${e}`)))?.toString('utf8')}
 const knownIds = ${JSON.stringify(slugIdMap)}
 
 function makeRollLinks(el) {
