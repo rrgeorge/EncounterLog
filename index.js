@@ -329,7 +329,8 @@ app.on('ready', () => {
                 nativeWindowOpen: true,
                 sandbox: true,
                 preload: path.join(__dirname,'preload.js')
-            }
+            },
+            icon: 'icon.png'
         })
         const splash = new BrowserWindow({
             show: false,

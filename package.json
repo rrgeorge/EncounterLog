@@ -1,6 +1,7 @@
 {
   "name": "encounterlog",
   "productName": "EncounterLog",
+  "desktopName": "EncounterLog",
   "version": "2.7.10",
   "repository": {
     "type": "git",
@@ -31,6 +32,10 @@
     "app": "electron-builder install-app-deps&&electron . -v"
   },
   "build": {
+    "npmRebuild": false,
+    "directories": {
+      "buildResources": "build"
+    },
     "protocols": [
       {
         "name": "EncounterLog",
@@ -41,6 +46,7 @@
     ],
     "appId": "online.play5e.EncounterLog",
     "win": {
+      "icon": "build/icon.png",
       "target": [
         {
           "target": "nsis",
@@ -70,6 +76,7 @@
       ]
     },
     "mac": {
+      "icon": "build/icon.png",
       "category": "public.app-category.utilities",
       "hardenedRuntime": true,
       "entitlements": "entitlements.mac.plist",
@@ -108,6 +115,8 @@
       ]
     },
     "linux": {
+      "syncDesktopName": true,
+      "icon": "build/icons/",
       "target": [
         {
           "target": "AppImage",
