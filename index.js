@@ -284,7 +284,7 @@ app.on('ready', () => {
         const modcache = path.join(app.getPath("cache"),app.getName(),"modcache")
         fs.readdir(imgcache,(e,files)=>{
             if (e) {
-                console(e)
+                console.log(e)
                 return
             }
             files.forEach(f=>{
