@@ -1234,9 +1234,9 @@ class DDB {
                     default:
                         //
                 }
-                if (spell.duration.durationInterval > 0) {
+                if (spell.duration.durationInterval > 0 && spell.duration.durationUnit) {
                     spellEntry._content.push({ duration: spell.duration.durationInterval } );
-                    spellEntry._content.push({ durationUnit: spell.duration.durationUnit.toLowerCase() } );
+                    spellEntry._content.push({ durationUnit: spell.duration.durationUnit?.toLowerCase() } );
                 }
             } else {
                 if (!spell.duration.durationUnit) {
