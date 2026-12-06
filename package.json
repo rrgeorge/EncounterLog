@@ -2,7 +2,7 @@
   "name": "encounterlog",
   "productName": "EncounterLog",
   "desktopName": "EncounterLog",
-  "version": "2.7.10",
+  "version": "2.7.11",
   "repository": {
     "type": "git",
     "url": "https://github.com/rrgeorge/encounterlog"
