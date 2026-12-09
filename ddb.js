@@ -352,6 +352,7 @@ class DDB {
             throw(e)
         })
         this.userId = res?.userId
+        this.userName = res?.userDisplayName
         if (res?.status == "error") throw(res?.data)
     }
 // https://character-service-scds.dndbeyond.com/v1/characters' -X POST -d'{"characterI  ds":[18412484]}'

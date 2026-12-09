@@ -1946,7 +1946,7 @@ async function connectGameLog(gameId,userId,campaignName) {
                                         formula += `${roll.diceNotation.constant<0?'':'+'}${roll.diceNotation.constant}`
                                     }
                                     let rollJson = {
-                                        "source": character,
+                                        "creature": character,
                                         "type":     "roll",
                                         "content": {
                                                 "formula": formula || "",
@@ -1955,6 +1955,12 @@ async function connectGameLog(gameId,userId,campaignName) {
                                                 "name":   msgData.data.action
                                         }
                                     };
+                                if (msgData.userId==ddb.userId) {
+                                    rollJson.source = ddb.userName
+                                } else if (ddb.campaignCharacters.find(c=>c.userId==msgData.userId)) {
+                                    rollJson.source = ddb.campaignCharacters.find(c=>c.userId==msgData.userId).userName;
+                                }
+                                console.log('ddb user='+ddb.userName);
                                 if (["check","save","attack","damage","heal"].includes(roll.rollType)) {
                                             rollJson.content.type = roll.rollType;
                                     } else if (roll.rollType == "to hit") {
