@@ -1050,7 +1050,7 @@ class DDB {
             let classes = []
             if (source == 10) source = 4
             const db = new sqlite3(path.join(app.getPath("userData"),"skeleton.db3"))
-            db.prepare(`SELECT C.ID AS ID, C.Name AS Name, SC.Name AS Parent, C.RPGSourceID AS CSource,SC.RPGSourceID AS SCSource FROM RPGSpell S LEFT JOIN RPGClassSpellMapping AS M ON S.ID = M.RPGSpellID LEFT JOIN RPGClass AS C ON M.RPGClassID = C.ID LEFT JOIN RPGClass AS SC ON SC.ID = C.ParentClassID LEFT JOIN RPGEntityAdditionalSourceMapping SRC ON SRC.EntityID = S.ID AND SRC.EntityTypeID = (SELECT ID FROM EntityType WHERE Name='RPGSpell') ${(source)?` WHERE (S.RPGSourceID=${source} OR SRC.RPGSourceID=${source})`:''} GROUP BY C.ID`).all().forEach(r=>{
+            db.prepare(`SELECT C.ID AS ID, C.Name AS Name, SC.Name AS Parent, C.RPGSourceID AS CSource,SC.RPGSourceID AS SCSource FROM RPGSpell S LEFT JOIN RPGClassSpellMapping AS M ON S.ID = M.RPGSpellID LEFT JOIN RPGClass AS C ON M.RPGClassID = C.ID LEFT JOIN RPGClass AS SC ON SC.ID = C.ParentClassID LEFT JOIN RPGEntityAdditionalSourceMapping SRC ON SRC.EntityID = S.ID AND SRC.EntityTypeID = (SELECT ID FROM EntityType WHERE Name='RPGSpell') LEFT JOIN RPGSource AS S1 ON S1.ID=CSource LEFT JOIN RPGSource AS S2 ON S2.ID=SCSource WHERE S1.IsReleased=1 AND (S2.ID IS NULL OR S2.IsReleased=1) ${(source)?` AND (S.RPGSourceID=${source} OR SRC.RPGSourceID=${source})`:''} GROUP BY C.ID`).all().forEach(r=>{
                     prog.detail = `Retrieving class list ${(r.Parent)?`${r.Parent}/${r.Name}`:r.Name}`
                     let className = (v5)?`${r.Name}|${this.ruledata.sources.find(s=>s.id===r.CSource)?.name.toLowerCase()||''}`:(r.CSource<=5)?`${r.Name} [Legacy]`:r.Name
                     let parentClassName = (v5)?r.Parent:(r.SCSource<=5)?`${r.Parent} [Legacy]`:r.Parent
@@ -1087,8 +1087,8 @@ class DDB {
                 }
                 if (!classSpells || this.cacheInvalid || this.manifestTimestamp>classSpells.lastUpdate) {
                     classSpells = await this.getRequest(`${url}?${params}`,true).catch((e)=>{
-                        console.log(`Error getting spells: ${e}`)
-                        throw `Error getting spells: ${e}`
+                        console.log(`Error getting spells for ${ddbClass.name}: ${e}`)
+                        throw `Error getting spells for ${ddbClass.name}: ${e}`
                     })
                     classSpells.lastUpdate = (new Date()).getTime()
                     const sources = await new Promise((resolve,reject)=>{
